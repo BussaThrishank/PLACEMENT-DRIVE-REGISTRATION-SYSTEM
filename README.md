@@ -264,5 +264,6 @@ npm run build:frontend
 ## 11. Repository & Deployment URLs
 
 - **GitHub Repository**: https://github.com/BussaThrishank/PLACEMENT-DRIVE-REGISTRATION-SYSTEM
-- **Live Frontend URL (Vercel)**: *Pending Vercel deployment*
-- **Live Backend URL (Render)**: *Pending Render deployment*
+- **Live Frontend URL (Vercel)**: https://placement-drive-registration-system.vercel.app
+- **Live Backend URL (Render)**: https://placement-drive-api.onrender.com
+- **Live API Health Check**: https://placement-drive-api.onrender.com/api/health
