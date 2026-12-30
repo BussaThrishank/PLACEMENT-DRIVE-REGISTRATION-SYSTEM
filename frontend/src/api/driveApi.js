@@ -23,6 +23,11 @@ export const updateDriveApi = async (id, payload) => {
   return response.data;
 };
 
+export const updateDriveStatusApi = async (id, payload) => {
+  const response = await apiClient.patch(`/drives/${id}/status`, payload);
+  return response.data;
+};
+
 export const deleteDriveApi = async (id) => {
   const response = await apiClient.delete(`/drives/${id}`);
   return response.data;

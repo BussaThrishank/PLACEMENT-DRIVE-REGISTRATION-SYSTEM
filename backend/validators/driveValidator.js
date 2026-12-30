@@ -64,6 +64,11 @@ const createDriveValidator = [
     .withMessage('Description is required.')
     .isLength({ min: 10, max: 3000 })
     .withMessage('Description must be between 10 and 3000 characters.'),
+
+  body('status')
+    .optional()
+    .isIn(['open', 'closed'])
+    .withMessage('Status must be either open or closed.'),
 ];
 
 const updateDriveValidator = [
@@ -110,6 +115,33 @@ const updateDriveValidator = [
     .trim()
     .isLength({ min: 10, max: 3000 })
     .withMessage('Description must be between 10 and 3000 characters.'),
+
+  body('status')
+    .optional()
+    .isIn(['open', 'closed'])
+    .withMessage('Status must be either open or closed.'),
+];
+
+const updateDriveStatusValidator = [
+  ...driveIdParamValidator,
+
+  body('status')
+    .notEmpty()
+    .withMessage('Status is required.')
+    .isIn(['open', 'closed'])
+    .withMessage('Status must be either open or closed.'),
+
+  body('registrationDeadline')
+    .optional()
+    .isISO8601()
+    .withMessage('Registration deadline must be a valid date.')
+    .toDate(),
+
+  body('driveDate')
+    .optional()
+    .isISO8601()
+    .withMessage('Drive date must be a valid date.')
+    .toDate(),
 ];
 
 const listDrivesQueryValidator = [
@@ -139,5 +171,6 @@ module.exports = {
   driveIdParamValidator,
   createDriveValidator,
   updateDriveValidator,
+  updateDriveStatusValidator,
   listDrivesQueryValidator,
 };

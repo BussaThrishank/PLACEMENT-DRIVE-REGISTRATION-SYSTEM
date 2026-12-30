@@ -13,7 +13,17 @@ const registerForDrive = asyncHandler(async (req, res, next) => {
     return next(new AppError('Placement drive not found.', 404));
   }
 
-  // Rule 2: Verify registration deadline has not passed
+  // Rule 2a: Verify placement officer has not closed the drive manually
+  if (drive.status === 'closed') {
+    return next(
+      new AppError(
+        'Registration for this placement drive has been closed by the Placement Cell.',
+        400
+      )
+    );
+  }
+
+  // Rule 2b: Verify registration deadline has not passed
   if (Date.now() > new Date(drive.registrationDeadline).getTime()) {
     return next(
       new AppError(

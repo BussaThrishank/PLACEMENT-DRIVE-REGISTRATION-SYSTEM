@@ -4,6 +4,7 @@ const {
   getAllDrives,
   getDriveById,
   updateDrive,
+  updateDriveStatus,
   deleteDrive,
 } = require('../controllers/driveController');
 const {
@@ -18,6 +19,7 @@ const {
   driveIdParamValidator,
   createDriveValidator,
   updateDriveValidator,
+  updateDriveStatusValidator,
   listDrivesQueryValidator,
 } = require('../validators/driveValidator');
 
@@ -51,6 +53,15 @@ router
     validateRequest,
     deleteDrive
   );
+
+router.patch(
+  '/:id/status',
+  protect,
+  authorizeRoles('placement_officer'),
+  updateDriveStatusValidator,
+  validateRequest,
+  updateDriveStatus
+);
 
 router.post(
   '/:id/register',

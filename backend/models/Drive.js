@@ -56,6 +56,14 @@ const driveSchema = new mongoose.Schema(
       ref: 'User',
       required: [true, 'Creator placement officer is required'],
     },
+    status: {
+      type: String,
+      enum: {
+        values: ['open', 'closed'],
+        message: 'Drive status must be either open or closed',
+      },
+      default: 'open',
+    },
   },
   {
     timestamps: true,
@@ -77,9 +85,12 @@ const driveSchema = new mongoose.Schema(
 );
 
 driveSchema.virtual('isOpen').get(function getIsOpen() {
+  if (this.status === 'closed') return false;
   if (!this.registrationDeadline) return false;
   return Date.now() <= new Date(this.registrationDeadline).getTime();
 });
+
+driveSchema.index({ status: 1 });
 
 driveSchema.index({ companyName: 1 });
 driveSchema.index({ jobRole: 1 });

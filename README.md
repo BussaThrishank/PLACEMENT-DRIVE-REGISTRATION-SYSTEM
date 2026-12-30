@@ -141,6 +141,7 @@ Base URL: `/api`
 | `POST` | `/drives` | Placement Officer | Create a placement drive |
 | `GET` | `/drives/:id` | Public (Optional Auth) | Get single drive details |
 | `PUT` | `/drives/:id` | Placement Officer | Update placement drive |
+| `PATCH` | `/drives/:id/status` | Placement Officer | Toggle drive Open / Closed status |
 | `DELETE` | `/drives/:id` | Placement Officer | Delete drive & cascade registrations |
 | `POST` | `/drives/:id/register` | Student | Register for drive (checks deadline, CGPA, duplicates) |
 | `GET` | `/registrations/my` | Student | Get logged-in student's applications |

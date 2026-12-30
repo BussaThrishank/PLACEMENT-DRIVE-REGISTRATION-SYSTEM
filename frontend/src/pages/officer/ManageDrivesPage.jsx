@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import {
   Briefcase,
   Eye,
+  Lock,
   Pencil,
   Plus,
   RotateCcw,
   Search,
   Trash2,
+  Unlock,
   Users,
 } from 'lucide-react';
 import {
@@ -15,6 +17,7 @@ import {
   deleteDriveApi,
   listDrivesApi,
   updateDriveApi,
+  updateDriveStatusApi,
 } from '../../api/driveApi';
 import { getApiErrorMessage } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
@@ -48,7 +51,9 @@ export default function ManageDrivesPage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingDrive, setEditingDrive] = useState(null);
+  const [reopenNotice, setReopenNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [togglingId, setTogglingId] = useState(null);
 
   const [detailsDrive, setDetailsDrive] = useState(null);
   const [deletingDrive, setDeletingDrive] = useState(null);
@@ -87,12 +92,46 @@ export default function ManageDrivesPage() {
 
   const handleOpenCreate = () => {
     setEditingDrive(null);
+    setReopenNotice('');
     setFormOpen(true);
   };
 
   const handleOpenEdit = (drive) => {
     setEditingDrive(drive);
+    setReopenNotice('');
     setFormOpen(true);
+  };
+
+  const handleToggleDriveStatus = async (drive) => {
+    const currentlyOpen = isDriveOpen(drive);
+    const nextStatus = currentlyOpen ? 'closed' : 'open';
+    const deadlinePassed =
+      drive?.registrationDeadline &&
+      new Date(drive.registrationDeadline).getTime() < Date.now();
+
+    if (nextStatus === 'open' && deadlinePassed) {
+      setEditingDrive(drive);
+      setReopenNotice(
+        `The registration deadline for ${drive.companyName} has already passed. Extend the deadline (and drive date if needed) below to reopen registrations.`
+      );
+      setFormOpen(true);
+      return;
+    }
+
+    setTogglingId(drive._id);
+    try {
+      const res = await updateDriveStatusApi(drive._id, { status: nextStatus });
+      toast.success(
+        res.message ||
+          `${drive.companyName} is now ${nextStatus === 'open' ? 'open' : 'closed'}.`,
+        nextStatus === 'open' ? 'Drive Opened' : 'Drive Closed'
+      );
+      await fetchDrives();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not update drive status.'));
+    } finally {
+      setTogglingId(null);
+    }
   };
 
   const handleFormSubmit = async (payload) => {
@@ -107,6 +146,7 @@ export default function ManageDrivesPage() {
       }
       setFormOpen(false);
       setEditingDrive(null);
+      setReopenNotice('');
       await fetchDrives();
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Could not save placement drive.'));
@@ -301,7 +341,36 @@ export default function ManageDrivesPage() {
                         {formatDate(drive.driveDate)}
                       </td>
                       <td data-label="Status" className="px-5 py-4">
-                        <DriveStatusBadge isOpen={isDriveOpen(drive)} />
+                        <div className="flex flex-wrap items-center justify-end sm:justify-start gap-2">
+                          <DriveStatusBadge isOpen={isDriveOpen(drive)} />
+                          <button
+                            type="button"
+                            disabled={togglingId === drive._id}
+                            onClick={() => handleToggleDriveStatus(drive)}
+                            aria-label={
+                              isDriveOpen(drive)
+                                ? `Close ${drive.companyName} drive`
+                                : `Reopen ${drive.companyName} drive`
+                            }
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                              isDriveOpen(drive)
+                                ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                                : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                            }`}
+                          >
+                            {isDriveOpen(drive) ? (
+                              <>
+                                <Lock className="h-3 w-3" aria-hidden="true" />
+                                {togglingId === drive._id ? 'Closing...' : 'Close'}
+                              </>
+                            ) : (
+                              <>
+                                <Unlock className="h-3 w-3" aria-hidden="true" />
+                                {togglingId === drive._id ? 'Opening...' : 'Reopen'}
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </td>
                       <td data-label="Applicants" className="px-5 py-4">
                         <Link
@@ -362,10 +431,12 @@ export default function ManageDrivesPage() {
       <DriveFormModal
         open={formOpen}
         initialDrive={editingDrive}
+        reopenNotice={reopenNotice}
         submitting={submitting}
         onClose={() => {
           setFormOpen(false);
           setEditingDrive(null);
+          setReopenNotice('');
         }}
         onSubmit={handleFormSubmit}
       />

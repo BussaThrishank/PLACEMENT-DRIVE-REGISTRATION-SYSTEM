@@ -23,6 +23,11 @@ const createInMemoryStore = () => {
 
   const matchesFilter = (doc, filter = {}) => {
     for (const [key, cond] of Object.entries(filter)) {
+      if (key === '$and') {
+        const allMatch = cond.every((sub) => matchesFilter(doc, sub));
+        if (!allMatch) return false;
+        continue;
+      }
       if (key === '$or') {
         const anyMatch = cond.some((sub) => matchesFilter(doc, sub));
         if (!anyMatch) return false;
@@ -32,6 +37,9 @@ const createInMemoryStore = () => {
       if (cond instanceof RegExp) {
         if (!cond.test(String(val || ''))) return false;
       } else if (cond && typeof cond === 'object' && !Array.isArray(cond) && !(cond instanceof mongoose.Types.ObjectId)) {
+        if ('$ne' in cond) {
+          if (String(val) === String(cond.$ne)) return false;
+        }
         if ('$in' in cond) {
           const allowed = cond.$in.map(String);
           if (!allowed.includes(String(val))) return false;
@@ -79,13 +87,15 @@ const createInMemoryStore = () => {
 
   const wrapDrive = (raw) => {
     if (!raw) return null;
+    const computeIsOpen = (d) =>
+      d.status !== 'closed' && Date.now() <= new Date(d.registrationDeadline).getTime();
     const obj = {
       ...raw,
-      isOpen: Date.now() <= new Date(raw.registrationDeadline).getTime(),
+      isOpen: computeIsOpen(raw),
       toObject() {
         return {
           ...raw,
-          isOpen: Date.now() <= new Date(raw.registrationDeadline).getTime(),
+          isOpen: computeIsOpen(raw),
         };
       },
       async save() {
@@ -99,6 +109,7 @@ const createInMemoryStore = () => {
           driveDate: new Date(this.driveDate),
           location: this.location,
           description: this.description,
+          status: this.status || raw.status || 'open',
           updatedAt: new Date(),
         };
         if (idx >= 0) drives[idx] = updated;
@@ -304,6 +315,7 @@ const createInMemoryStore = () => {
       const doc = {
         _id: toId(),
         ...payload,
+        status: payload.status || 'open',
         registrationDeadline: new Date(payload.registrationDeadline),
         driveDate: new Date(payload.driveDate),
         createdAt: new Date(),
@@ -628,6 +640,41 @@ describe('Placement Drive API End-to-End Integration', () => {
       .set('Authorization', `Bearer ${highCgpaStudentToken}`)
       .expect(400);
     assert.match(closedAttempt.body.message, /closed/i);
+
+    // Officer manually closes open drive, blocking registration, then reopens it
+    const manualCloseRes = await request(app)
+      .patch(`/api/drives/${openDriveId}/status`)
+      .set('Authorization', `Bearer ${officerToken}`)
+      .send({ status: 'closed' })
+      .expect(200);
+    assert.equal(manualCloseRes.body.data.drive.status, 'closed');
+    assert.equal(manualCloseRes.body.data.drive.isOpen, false);
+
+    const closedSearchRes = await request(app)
+      .get('/api/drives?search=micro&status=closed')
+      .expect(200);
+    assert.equal(closedSearchRes.body.data.drives.length, 1);
+
+    const manualClosedAttempt = await request(app)
+      .post(`/api/drives/${openDriveId}/register`)
+      .set('Authorization', `Bearer ${highCgpaStudentToken}`)
+      .expect(400);
+    assert.match(manualClosedAttempt.body.message, /closed/i);
+
+    // Cannot reopen an expired drive without updating deadline
+    await request(app)
+      .patch(`/api/drives/${closedDriveId}/status`)
+      .set('Authorization', `Bearer ${officerToken}`)
+      .send({ status: 'open' })
+      .expect(400);
+
+    const reopenRes = await request(app)
+      .patch(`/api/drives/${openDriveId}/status`)
+      .set('Authorization', `Bearer ${officerToken}`)
+      .send({ status: 'open' })
+      .expect(200);
+    assert.equal(reopenRes.body.data.drive.status, 'open');
+    assert.equal(reopenRes.body.data.drive.isOpen, true);
 
     // Eligible student succeeds
     const regSuccess = await request(app)

@@ -10,11 +10,13 @@ const INITIAL_FORM = {
   driveDate: '',
   location: '',
   description: '',
+  status: 'open',
 };
 
 export default function DriveFormModal({
   open,
   initialDrive = null,
+  reopenNotice = '',
   submitting = false,
   onClose,
   onSubmit,
@@ -37,11 +39,12 @@ export default function DriveFormModal({
         driveDate: toDateTimeLocalValue(initialDrive.driveDate),
         location: initialDrive.location || '',
         description: initialDrive.description || '',
+        status: initialDrive.status === 'closed' && !reopenNotice ? 'closed' : 'open',
       });
     } else {
       setForm(INITIAL_FORM);
     }
-  }, [open, initialDrive]);
+  }, [open, initialDrive, reopenNotice]);
 
   const validate = () => {
     const nextErrors = {};
@@ -57,6 +60,13 @@ export default function DriveFormModal({
     }
     if (!form.registrationDeadline) {
       nextErrors.registrationDeadline = 'Registration deadline is required.';
+    } else if (
+      form.status === 'open' &&
+      reopenNotice &&
+      new Date(form.registrationDeadline).getTime() < Date.now()
+    ) {
+      nextErrors.registrationDeadline =
+        'Choose a future registration deadline to reopen this drive.';
     }
     if (!form.driveDate) {
       nextErrors.driveDate = 'Drive date is required.';
@@ -97,6 +107,7 @@ export default function DriveFormModal({
       driveDate: new Date(form.driveDate).toISOString(),
       location: form.location.trim(),
       description: form.description.trim(),
+      status: form.status,
     });
   };
 
@@ -106,12 +117,17 @@ export default function DriveFormModal({
       title={isEditing ? 'Edit Placement Drive' : 'Create Placement Drive'}
       subtitle={
         isEditing
-          ? 'Update eligibility, schedule, or job details for this recruitment drive.'
+          ? 'Update eligibility, schedule, or registration status for this recruitment drive.'
           : 'Publish a new campus placement opportunity for eligible students.'
       }
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        {reopenNotice && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+            {reopenNotice}
+          </div>
+        )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="drive-company" className="block text-sm font-semibold text-slate-800">
@@ -279,6 +295,22 @@ export default function DriveFormModal({
               {errors.description}
             </p>
           )}
+        </div>
+
+        <div>
+          <label htmlFor="drive-status" className="block text-sm font-semibold text-slate-800">
+            Registration Status
+          </label>
+          <select
+            id="drive-status"
+            name="status"
+            value={form.status}
+            onChange={handleChange}
+            className="field-input mt-1.5"
+          >
+            <option value="open">Open — Accepting student registrations (until deadline)</option>
+            <option value="closed">Closed — Manually closed by Placement Cell</option>
+          </select>
         </div>
 
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 border-t border-slate-200 pt-4">

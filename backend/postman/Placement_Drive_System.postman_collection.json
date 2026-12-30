@@ -173,6 +173,21 @@
           }
         },
         {
+          "name": "PATCH Toggle Drive Open/Closed Status (Officer Only)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{officerToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"closed\"\n}"
+            },
+            "url": "{{baseUrl}}/drives/{{driveId}}/status"
+          }
+        },
+        {
           "name": "DELETE Drive (Officer Only)",
           "request": {
             "method": "DELETE",

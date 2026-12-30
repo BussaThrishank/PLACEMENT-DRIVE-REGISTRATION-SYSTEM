@@ -19,8 +19,13 @@ const getOfficerOverview = asyncHandler(async (_req, res) => {
   ] = await Promise.all([
     User.countDocuments({ role: 'student' }),
     Drive.countDocuments({}),
-    Drive.countDocuments({ registrationDeadline: { $gte: now } }),
-    Drive.countDocuments({ registrationDeadline: { $lt: now } }),
+    Drive.countDocuments({
+      status: { $ne: 'closed' },
+      registrationDeadline: { $gte: now },
+    }),
+    Drive.countDocuments({
+      $or: [{ status: 'closed' }, { registrationDeadline: { $lt: now } }],
+    }),
     Registration.countDocuments({}),
     Drive.aggregate([
       {
@@ -113,8 +118,12 @@ const getStudentOverview = asyncHandler(async (req, res) => {
     myRegistrations,
   ] = await Promise.all([
     Drive.countDocuments({}),
-    Drive.countDocuments({ registrationDeadline: { $gte: now } }),
     Drive.countDocuments({
+      status: { $ne: 'closed' },
+      registrationDeadline: { $gte: now },
+    }),
+    Drive.countDocuments({
+      status: { $ne: 'closed' },
       registrationDeadline: { $gte: now },
       minimumCGPA: { $lte: studentCgpa },
     }),
@@ -132,7 +141,9 @@ const getStudentOverview = asyncHandler(async (req, res) => {
 
   const upcomingWithEligibility = upcomingDrives.map((drive) => ({
     ...drive,
-    isOpen: new Date(drive.registrationDeadline).getTime() >= now.getTime(),
+    isOpen:
+      drive.status !== 'closed' &&
+      new Date(drive.registrationDeadline).getTime() >= now.getTime(),
     isEligible: studentCgpa >= drive.minimumCGPA,
     hasRegistered: regMap.has(String(drive._id)),
     registrationStatus: regMap.get(String(drive._id)) || null,

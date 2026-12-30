@@ -36,6 +36,6 @@ export const formatCgpa = (value) => {
 };
 
 export const isDriveOpen = (drive) => {
-  if (!drive?.registrationDeadline) return false;
+  if (!drive || drive.status === 'closed' || !drive.registrationDeadline) return false;
   return Date.now() <= new Date(drive.registrationDeadline).getTime();
 };

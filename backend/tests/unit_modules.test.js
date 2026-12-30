@@ -76,8 +76,11 @@ describe('Backend Syllabus Modules Unit Tests', () => {
     assert.equal(joined.logs[0].details.companyName, 'Microsoft');
     assert.equal(joined.pagination.total, 1);
 
-    const deletedCount = pruneAuditEventsOlderThanDays(0);
-    assert.equal(deletedCount, 0); // Events created "now" are not strictly older than cutoff
+    const keptCount = pruneAuditEventsOlderThanDays(1);
+    assert.equal(keptCount, 0);
+
+    const prunedAll = pruneAuditEventsOlderThanDays(-1);
+    assert.equal(prunedAll, 2);
   });
 
   it('CSV Stream pipeline transforms documents using Buffer chunks and prevents formula injection', async () => {

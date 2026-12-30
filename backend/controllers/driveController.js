@@ -23,6 +23,7 @@ const createDrive = asyncHandler(async (req, res) => {
     driveDate,
     location,
     description,
+    status = 'open',
   } = req.body;
 
   const drive = await Drive.create({
@@ -33,6 +34,7 @@ const createDrive = asyncHandler(async (req, res) => {
     driveDate,
     location,
     description,
+    status,
     createdBy: req.user._id,
   });
 
@@ -41,7 +43,7 @@ const createDrive = asyncHandler(async (req, res) => {
     action: 'DRIVE_CREATED',
     entityType: 'Drive',
     entityId: drive._id,
-    details: { companyName: drive.companyName, jobRole: drive.jobRole },
+    details: { companyName: drive.companyName, jobRole: drive.jobRole, status: drive.status },
     ipAddress: req.ip,
   });
 
@@ -67,18 +69,20 @@ const getAllDrives = asyncHandler(async (req, res) => {
     limit = '9',
   } = req.query;
 
-  const filter = {};
+  const andConditions = [];
   const now = new Date();
 
   if (search && String(search).trim()) {
     const safeSearch = escapeRegex(String(search).trim());
     const regex = new RegExp(safeSearch, 'i');
-    filter.$or = [{ companyName: regex }, { jobRole: regex }, { location: regex }];
+    andConditions.push({
+      $or: [{ companyName: regex }, { jobRole: regex }, { location: regex }],
+    });
   }
 
   if (role && String(role).trim() && String(role).trim().toLowerCase() !== 'all') {
     const safeRole = escapeRegex(String(role).trim());
-    filter.jobRole = new RegExp(safeRole, 'i');
+    andConditions.push({ jobRole: new RegExp(safeRole, 'i') });
   }
 
   const cgpaConstraints = {};
@@ -100,14 +104,21 @@ const getAllDrives = asyncHandler(async (req, res) => {
         : req.user.cgpa;
   }
   if (Object.keys(cgpaConstraints).length > 0) {
-    filter.minimumCGPA = cgpaConstraints;
+    andConditions.push({ minimumCGPA: cgpaConstraints });
   }
 
   if (status === 'open') {
-    filter.registrationDeadline = { $gte: now };
+    andConditions.push({
+      status: { $ne: 'closed' },
+      registrationDeadline: { $gte: now },
+    });
   } else if (status === 'closed') {
-    filter.registrationDeadline = { $lt: now };
+    andConditions.push({
+      $or: [{ status: 'closed' }, { registrationDeadline: { $lt: now } }],
+    });
   }
+
+  const filter = andConditions.length > 0 ? { $and: andConditions } : {};
 
   const safePage = Math.max(Number.parseInt(page, 10) || 1, 1);
   const safeLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 9, 1), 100);
@@ -124,7 +135,10 @@ const getAllDrives = asyncHandler(async (req, res) => {
       .limit(safeLimit),
     Drive.countDocuments(filter),
     Drive.countDocuments({}),
-    Drive.countDocuments({ registrationDeadline: { $gte: now } }),
+    Drive.countDocuments({
+      status: { $ne: 'closed' },
+      registrationDeadline: { $gte: now },
+    }),
     Drive.distinct('jobRole'),
   ]);
 
@@ -249,6 +263,7 @@ const updateDrive = asyncHandler(async (req, res, next) => {
     'driveDate',
     'location',
     'description',
+    'status',
   ];
 
   const hasAnyUpdate = updatableFields.some((field) => req.body[field] !== undefined);
@@ -269,6 +284,18 @@ const updateDrive = asyncHandler(async (req, res, next) => {
     return next(new AppError('Drive date must be on or after the registration deadline.', 400));
   }
 
+  if (
+    drive.status === 'open' &&
+    new Date(drive.registrationDeadline).getTime() < Date.now()
+  ) {
+    return next(
+      new AppError(
+        'Cannot mark drive as open while registration deadline is in the past. Please set a future registration deadline.',
+        400
+      )
+    );
+  }
+
   await drive.save();
   const registrationCount = await Registration.countDocuments({ driveId: drive._id });
 
@@ -277,7 +304,7 @@ const updateDrive = asyncHandler(async (req, res, next) => {
     action: 'DRIVE_UPDATED',
     entityType: 'Drive',
     entityId: drive._id,
-    details: { companyName: drive.companyName, jobRole: drive.jobRole },
+    details: { companyName: drive.companyName, jobRole: drive.jobRole, status: drive.status },
     ipAddress: req.ip,
   });
 
@@ -287,6 +314,66 @@ const updateDrive = asyncHandler(async (req, res, next) => {
       registrationCount,
     },
   });
+});
+
+const updateDriveStatus = asyncHandler(async (req, res, next) => {
+  const drive = await Drive.findById(req.params.id);
+  if (!drive) {
+    return next(new AppError('Placement drive not found.', 404));
+  }
+
+  const { status, registrationDeadline, driveDate } = req.body;
+
+  if (registrationDeadline !== undefined) {
+    drive.registrationDeadline = registrationDeadline;
+  }
+  if (driveDate !== undefined) {
+    drive.driveDate = driveDate;
+  }
+
+  if (new Date(drive.driveDate).getTime() < new Date(drive.registrationDeadline).getTime()) {
+    return next(new AppError('Drive date must be on or after the registration deadline.', 400));
+  }
+
+  if (status === 'open' && new Date(drive.registrationDeadline).getTime() < Date.now()) {
+    return next(
+      new AppError(
+        'Registration deadline has passed. Please provide a future registration deadline to reopen this drive.',
+        400
+      )
+    );
+  }
+
+  const previousStatus = drive.status || 'open';
+  drive.status = status;
+  await drive.save();
+
+  const registrationCount = await Registration.countDocuments({ driveId: drive._id });
+
+  insertAuditEvent({
+    actor: req.user,
+    action: 'DRIVE_STATUS_UPDATED',
+    entityType: 'Drive',
+    entityId: drive._id,
+    details: {
+      companyName: drive.companyName,
+      previousStatus,
+      newStatus: drive.status,
+    },
+    ipAddress: req.ip,
+  });
+
+  return sendSuccess(
+    res,
+    200,
+    `Placement drive ${drive.companyName} marked as ${drive.status}.`,
+    {
+      drive: {
+        ...drive.toObject(),
+        registrationCount,
+      },
+    }
+  );
 });
 
 const deleteDrive = asyncHandler(async (req, res, next) => {
@@ -321,5 +408,6 @@ module.exports = {
   getAllDrives,
   getDriveById,
   updateDrive,
+  updateDriveStatus,
   deleteDrive,
 };
