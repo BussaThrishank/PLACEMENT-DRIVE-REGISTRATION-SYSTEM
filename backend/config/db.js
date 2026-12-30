@@ -16,7 +16,20 @@ const connectMongoDB = async (uriOverride) => {
 
   mongoose.set('strictQuery', true);
 
+  const hasExplicitDb = (() => {
+    try {
+      const normalized = uri
+        .replace(/^mongodb\+srv:\/\//, 'https://')
+        .replace(/^mongodb:\/\//, 'http://');
+      const parsed = new URL(normalized);
+      return Boolean(parsed.pathname && parsed.pathname !== '/');
+    } catch {
+      return false;
+    }
+  })();
+
   await mongoose.connect(uri, {
+    ...(hasExplicitDb ? {} : { dbName: 'placement_drive_db' }),
     maxPoolSize: 10,
     serverSelectionTimeoutMS: 10000,
     socketTimeoutMS: 45000,
