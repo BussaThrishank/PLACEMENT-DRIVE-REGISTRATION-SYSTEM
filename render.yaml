@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: placement-drive-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: CORS_ORIGIN
+        sync: false
+      - key: SEED_OFFICER_NAME
+        value: Placement Cell Admin
+      - key: SEED_OFFICER_EMAIL
+        value: placement@college.edu
+      - key: SEED_DEFAULT_PASSWORD
+        sync: false

@@ -1,0 +1,279 @@
+{
+  "info": {
+    "name": "Placement Drive Registration System API",
+    "_postman_id": "a7c9e410-1b2c-4d3e-9f5a-6b7c8d9e0f1a",
+    "description": "Complete REST API collection for the Placement Drive Registration System (Auth, Drives, Registrations, Analytics, SQLite Audit Logs, and Health).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "studentToken", "value": "" },
+    { "key": "officerToken", "value": "" },
+    { "key": "driveId", "value": "" },
+    { "key": "registrationId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "POST Register Student",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res?.data?.token) { pm.collectionVariables.set('studentToken', res.data.token); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Student\",\n  \"email\": \"test.student@college.edu\",\n  \"password\": \"StudentPass123\",\n  \"confirmPassword\": \"StudentPass123\",\n  \"cgpa\": 8.4\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "POST Login Placement Officer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res?.data?.token) { pm.collectionVariables.set('officerToken', res.data.token); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"placement@college.edu\",\n  \"password\": \"ChangeMeStrong!2026\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "POST Login Student",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"test.student@college.edu\",\n  \"password\": \"StudentPass123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "GET Current User (/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "POST Provision Placement Officer (Officer Only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{officerToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Co-Officer Name\",\n  \"email\": \"co.officer@college.edu\",\n  \"password\": \"OfficerPass123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/officers"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Placement Drives",
+      "item": [
+        {
+          "name": "GET All Drives (with Search, Filter, Pagination)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/drives?status=open&page=1&limit=9"
+          }
+        },
+        {
+          "name": "POST Create Placement Drive (Officer Only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res?.data?.drive?._id) { pm.collectionVariables.set('driveId', res.data.drive._id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{officerToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"companyName\": \"Google\",\n  \"jobRole\": \"Software Engineer\",\n  \"minimumCGPA\": 8.0,\n  \"registrationDeadline\": \"2027-02-15T18:00:00.000Z\",\n  \"driveDate\": \"2027-02-22T09:00:00.000Z\",\n  \"location\": \"Bengaluru\",\n  \"description\": \"Campus recruitment for Software Engineering roles with coding test and technical interviews.\"\n}"
+            },
+            "url": "{{baseUrl}}/drives"
+          }
+        },
+        {
+          "name": "GET Single Drive By ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/drives/{{driveId}}"
+          }
+        },
+        {
+          "name": "PUT Update Drive (Officer Only)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{officerToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"minimumCGPA\": 7.5,\n  \"location\": \"Bengaluru / Hybrid\"\n}"
+            },
+            "url": "{{baseUrl}}/drives/{{driveId}}"
+          }
+        },
+        {
+          "name": "DELETE Drive (Officer Only)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{officerToken}}" }],
+            "url": "{{baseUrl}}/drives/{{driveId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Registrations",
+      "item": [
+        {
+          "name": "POST Register for Drive (Student Only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res?.data?.registration?._id) { pm.collectionVariables.set('registrationId', res.data.registration._id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": "{{baseUrl}}/drives/{{driveId}}/register"
+          }
+        },
+        {
+          "name": "GET My Registrations (Student Only)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": "{{baseUrl}}/registrations/my"
+          }
+        },
+        {
+          "name": "GET Drive Registrations (Officer Only)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{officerToken}}" }],
+            "url": "{{baseUrl}}/drives/{{driveId}}/registrations?sortBy=cgpa&sortOrder=desc"
+          }
+        },
+        {
+          "name": "PATCH Update Registration Status (Officer Only)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{officerToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Shortlisted\"\n}"
+            },
+            "url": "{{baseUrl}}/registrations/{{registrationId}}/status"
+          }
+        },
+        {
+          "name": "GET Export Drive Registrations CSV Stream (Officer Only)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{officerToken}}" }],
+            "url": "{{baseUrl}}/drives/{{driveId}}/registrations/export"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Analytics & Audit",
+      "item": [
+        {
+          "name": "GET Officer Analytics Overview",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{officerToken}}" }],
+            "url": "{{baseUrl}}/analytics/overview"
+          }
+        },
+        {
+          "name": "GET Student Dashboard Overview",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "url": "{{baseUrl}}/analytics/student"
+          }
+        },
+        {
+          "name": "GET SQLite Audit Logs (Officer Only)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{officerToken}}" }],
+            "url": "{{baseUrl}}/audit/logs?page=1&limit=20"
+          }
+        }
+      ]
+    }
+  ]
+}
