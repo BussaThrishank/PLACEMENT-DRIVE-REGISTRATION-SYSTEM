@@ -201,7 +201,7 @@
       "name": "Registrations",
       "item": [
         {
-          "name": "POST Register for Drive (Student Only)",
+          "name": "POST Register for Drive with PDF Resume (Student Only)",
           "event": [
             {
               "listen": "test",
@@ -217,7 +217,25 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{studentToken}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "resume",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
             "url": "{{baseUrl}}/drives/{{driveId}}/register"
+          }
+        },
+        {
+          "name": "GET Stream Student Registration Resume PDF",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{officerToken}}" }],
+            "url": "{{baseUrl}}/registrations/{{registrationId}}/resume"
           }
         },
         {

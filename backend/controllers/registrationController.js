@@ -5,6 +5,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const { escapeRegex } = require('../utils/regex');
 const { sendCreated, sendSuccess } = require('../utils/apiResponse');
 const { streamRegistrationsAsCsv } = require('../utils/csvStream');
+const { saveResumeToDisk, streamResumeResponse } = require('../utils/fileStorage');
 const { insertAuditEvent } = require('../models/sqliteAuditModel');
 
 const registerForDrive = asyncHandler(async (req, res, next) => {
@@ -60,11 +61,33 @@ const registerForDrive = asyncHandler(async (req, res, next) => {
     return next(new AppError('You have already registered for this placement drive.', 409));
   }
 
+  // Rule 4: Require uploaded PDF resume
+  if (!req.uploadedResume || !req.uploadedResume.buffer) {
+    return next(
+      new AppError('Please upload your resume (PDF) to apply for this placement drive.', 400)
+    );
+  }
+
+  const storagePath = await saveResumeToDisk({
+    studentId: req.user._id,
+    driveId: drive._id,
+    fileName: req.uploadedResume.fileName,
+    buffer: req.uploadedResume.buffer,
+  });
+
   const registration = await Registration.create({
     studentId: req.user._id,
     driveId: drive._id,
     status: 'Registered',
     registeredAt: new Date(),
+    resume: {
+      fileName: req.uploadedResume.fileName,
+      mimeType: req.uploadedResume.mimeType,
+      sizeBytes: req.uploadedResume.sizeBytes,
+      storagePath,
+      data: req.uploadedResume.buffer,
+      uploadedAt: new Date(),
+    },
   });
 
   await registration.populate(
@@ -81,12 +104,17 @@ const registerForDrive = asyncHandler(async (req, res, next) => {
       driveId: String(drive._id),
       companyName: drive.companyName,
       jobRole: drive.jobRole,
+      resumeFileName: req.uploadedResume.fileName,
     },
     ipAddress: req.ip,
   });
 
+  const safeRegistration = registration.toObject
+    ? registration.toObject()
+    : { ...registration, resume: { ...registration.resume, data: undefined } };
+
   return sendCreated(res, `Successfully registered for ${drive.companyName} (${drive.jobRole}).`, {
-    registration,
+    registration: safeRegistration,
   });
 });
 
@@ -293,10 +321,33 @@ const exportDriveRegistrationsCsv = asyncHandler(async (req, res, next) => {
   await streamRegistrationsAsCsv(registrations, drive, res);
 });
 
+const downloadRegistrationResume = asyncHandler(async (req, res, next) => {
+  const registration = await Registration.findById(req.params.id).select('+resume.data');
+  if (!registration) {
+    return next(new AppError('Registration record not found.', 404));
+  }
+
+  const isOwner = String(registration.studentId) === String(req.user._id);
+  const isOfficer = req.user.role === 'placement_officer';
+  if (!isOwner && !isOfficer) {
+    return next(
+      new AppError('Access denied. You do not have permission to view this resume.', 403)
+    );
+  }
+
+  if (!registration.resume?.fileName) {
+    return next(new AppError('No resume file is attached to this registration.', 404));
+  }
+
+  const download = req.query.download === '1' || req.query.download === 'true';
+  await streamResumeResponse({ registration, res, download });
+});
+
 module.exports = {
   registerForDrive,
   getMyRegistrations,
   getDriveRegistrations,
   updateRegistrationStatus,
   exportDriveRegistrationsCsv,
+  downloadRegistrationResume,
 };

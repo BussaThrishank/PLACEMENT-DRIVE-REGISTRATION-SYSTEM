@@ -4,6 +4,7 @@ const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { escapeRegex } = require('../utils/regex');
 const { sendCreated, sendSuccess } = require('../utils/apiResponse');
+const { removeResumeFromDisk } = require('../utils/fileStorage');
 const { insertAuditEvent } = require('../models/sqliteAuditModel');
 
 const ALLOWED_SORT_FIELDS = new Set([
@@ -381,6 +382,11 @@ const deleteDrive = asyncHandler(async (req, res, next) => {
   if (!drive) {
     return next(new AppError('Placement drive not found.', 404));
   }
+
+  const regsWithResumes = await Registration.find({ driveId: drive._id }).select('resume.storagePath');
+  await Promise.all(
+    regsWithResumes.map((reg) => removeResumeFromDisk(reg.resume?.storagePath))
+  );
 
   const deletedRegistrations = await Registration.deleteMany({ driveId: drive._id });
   await drive.deleteOne();

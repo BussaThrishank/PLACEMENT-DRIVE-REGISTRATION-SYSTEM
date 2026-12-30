@@ -18,6 +18,11 @@ const { signToken, verifyToken } = require('../utils/jwt');
 const { env } = require('../config/env');
 const sanitizeMiddleware = require('../middleware/sanitizeMiddleware');
 const { createRateLimiter } = require('../middleware/rateLimiter');
+const {
+  isValidPdfBuffer,
+  sanitizeFileName,
+  parseResumeUpload,
+} = require('../middleware/resumeUploadMiddleware');
 const User = require('../models/User');
 const Drive = require('../models/Drive');
 
@@ -229,5 +234,49 @@ describe('Backend Syllabus Modules Unit Tests', () => {
     });
 
     await assert.rejects(() => invalidDrive.validate(), /Drive date must be on or after/);
+  });
+
+  it('Resume upload middleware validates PDF magic bytes, sanitizes filenames, and enforces 2 MB limit', async () => {
+    assert.equal(isValidPdfBuffer(Buffer.from('%PDF-1.4\n%%EOF')), true);
+    assert.equal(isValidPdfBuffer(Buffer.from('MZ\x90\x00notapdf')), false);
+    assert.equal(sanitizeFileName('../../evil<script>.pdf'), 'evil_script_.pdf');
+
+    const { Readable } = require('node:stream');
+    const boundary = '----TestBoundary123';
+    const makeMultipartReq = (payloadBuffer) => {
+      const stream = Readable.from([payloadBuffer]);
+      stream.headers = {
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+      };
+      stream.is = () => false;
+      return stream;
+    };
+
+    const validBody = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="resume"; filename="My Resume.pdf"\r\nContent-Type: application/pdf\r\n\r\n`),
+      Buffer.from('%PDF-1.4\nSample\n%%EOF'),
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+
+    const reqValid = makeMultipartReq(validBody);
+    await new Promise((resolve, reject) => {
+      parseResumeUpload(reqValid, {}, (err) => (err ? reject(err) : resolve()));
+    });
+    assert.equal(reqValid.uploadedResume.fileName, 'My_Resume.pdf');
+    assert.equal(reqValid.uploadedResume.mimeType, 'application/pdf');
+
+    const badBody = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="resume"; filename="fake.pdf"\r\nContent-Type: application/pdf\r\n\r\n`),
+      Buffer.from('Not actually a PDF'),
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    const reqBad = makeMultipartReq(badBody);
+    await assert.rejects(
+      () =>
+        new Promise((resolve, reject) => {
+          parseResumeUpload(reqBad, {}, (err) => (err ? reject(err) : resolve()));
+        }),
+      /Only valid PDF/
+    );
   });
 });

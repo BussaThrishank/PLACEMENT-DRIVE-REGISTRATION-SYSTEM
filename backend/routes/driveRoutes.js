@@ -15,6 +15,7 @@ const {
 const { protect, optionalAuth } = require('../middleware/authMiddleware');
 const { authorizeRoles } = require('../middleware/roleMiddleware');
 const validateRequest = require('../middleware/validateMiddleware');
+const { parseResumeUpload } = require('../middleware/resumeUploadMiddleware');
 const {
   driveIdParamValidator,
   createDriveValidator,
@@ -69,6 +70,7 @@ router.post(
   authorizeRoles('student'),
   driveIdParamValidator,
   validateRequest,
+  parseResumeUpload,
   registerForDrive
 );
 

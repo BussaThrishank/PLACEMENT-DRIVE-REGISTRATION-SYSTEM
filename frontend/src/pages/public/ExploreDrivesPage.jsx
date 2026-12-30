@@ -5,6 +5,7 @@ import PublicNavbar from '../../components/layout/PublicNavbar';
 import PublicFooter from '../../components/layout/PublicFooter';
 import DriveCard from '../../components/drives/DriveCard';
 import DriveDetailsModal from '../../components/drives/DriveDetailsModal';
+import ResumeApplyModal from '../../components/drives/ResumeApplyModal';
 import { DriveCardSkeleton } from '../../components/common/Skeleton';
 import EmptyState from '../../components/common/EmptyState';
 import ErrorState from '../../components/common/ErrorState';
@@ -37,6 +38,7 @@ export default function ExploreDrivesPage() {
   });
 
   const [selectedDrive, setSelectedDrive] = useState(null);
+  const [applyDrive, setApplyDrive] = useState(null);
   const [registeringId, setRegisteringId] = useState(null);
 
   const fetchDrives = useCallback(async () => {
@@ -77,7 +79,7 @@ export default function ExploreDrivesPage() {
     });
   };
 
-  const handleRegister = async (drive) => {
+  const handleRegister = (drive) => {
     if (!isAuthenticated) {
       toast.info('Please log in with your student account to register for this drive.');
       navigate('/login', { state: { from: '/drives' } });
@@ -89,23 +91,17 @@ export default function ExploreDrivesPage() {
       return;
     }
 
+    setSelectedDrive(null);
+    setApplyDrive(drive);
+  };
+
+  const handleSubmitApplication = async (drive, resumeFile) => {
     setRegisteringId(drive._id);
     try {
-      const res = await registerForDriveApi(drive._id);
+      const res = await registerForDriveApi(drive._id, resumeFile);
       toast.success(res.message || `Registered for ${drive.companyName}!`);
+      setApplyDrive(null);
       await fetchDrives();
-      if (selectedDrive?._id === drive._id) {
-        setSelectedDrive((prev) =>
-          prev
-            ? {
-                ...prev,
-                hasRegistered: true,
-                registrationStatus: 'Registered',
-                registrationCount: (prev.registrationCount || 0) + 1,
-              }
-            : null
-        );
-      }
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Unable to complete registration.'));
     } finally {
@@ -303,6 +299,15 @@ export default function ExploreDrivesPage() {
         registering={Boolean(selectedDrive && registeringId === selectedDrive._id)}
         onClose={() => setSelectedDrive(null)}
         onRegister={!isOfficer ? handleRegister : undefined}
+      />
+
+      <ResumeApplyModal
+        drive={applyDrive}
+        open={Boolean(applyDrive)}
+        studentCgpa={isStudent ? user?.cgpa : null}
+        submitting={Boolean(applyDrive && registeringId === applyDrive._id)}
+        onClose={() => setApplyDrive(null)}
+        onSubmit={handleSubmitApplication}
       />
 
       <PublicFooter />

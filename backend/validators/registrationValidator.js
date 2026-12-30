@@ -1,10 +1,14 @@
 const { body, param } = require('express-validator');
 const { REGISTRATION_STATUSES } = require('../models/Registration');
 
-const registrationStatusValidator = [
+const registrationIdParamValidator = [
   param('id')
     .isMongoId()
     .withMessage('Invalid registration ID.'),
+];
+
+const registrationStatusValidator = [
+  ...registrationIdParamValidator,
   body('status')
     .notEmpty()
     .withMessage('Status is required.')
@@ -13,5 +17,6 @@ const registrationStatusValidator = [
 ];
 
 module.exports = {
+  registrationIdParamValidator,
   registrationStatusValidator,
 };

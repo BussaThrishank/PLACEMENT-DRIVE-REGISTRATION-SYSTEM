@@ -26,6 +26,8 @@ backend/logs/*
 !backend/logs/.gitkeep
 backend/data/*
 !backend/data/.gitkeep
+backend/uploads/*
+!backend/uploads/.gitkeep
 *.sqlite
 *.sqlite3
 *.db

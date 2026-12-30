@@ -35,6 +35,7 @@ class CsvTransformStream extends Transform {
             'Email',
             'CGPA',
             'Application Status',
+            'Resume File',
             'Registered At',
             'Company',
             'Job Role',
@@ -52,6 +53,7 @@ class CsvTransformStream extends Transform {
           typeof student.cgpa === 'number' ? student.cgpa.toFixed(2) : 'N/A'
         ),
         sanitizeCsvCell(registration.status || 'Registered'),
+        sanitizeCsvCell(registration.resume?.fileName || 'Not attached'),
         sanitizeCsvCell(
           registration.registeredAt
             ? new Date(registration.registeredAt).toISOString()
@@ -81,6 +83,7 @@ class CsvTransformStream extends Transform {
           'Email',
           'CGPA',
           'Application Status',
+          'Resume File',
           'Registered At',
           'Company',
           'Job Role',

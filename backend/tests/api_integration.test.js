@@ -127,8 +127,24 @@ const createInMemoryStore = () => {
 
   const wrapRegistration = (raw) => {
     if (!raw) return null;
+    const stripData = (obj) => {
+      const copy = { ...obj };
+      if (copy.resume) {
+        copy.resume = { ...copy.resume };
+        delete copy.resume.data;
+      }
+      copy.hasResume = Boolean(copy.resume && copy.resume.fileName);
+      return copy;
+    };
     const instance = {
       ...raw,
+      hasResume: Boolean(raw.resume && raw.resume.fileName),
+      toObject() {
+        return stripData(this);
+      },
+      toJSON() {
+        return stripData(this);
+      },
       async populate(field) {
         if (field === 'driveId') {
           const d = drives.find((item) => String(item._id) === String(raw.driveId));
@@ -357,6 +373,9 @@ const createInMemoryStore = () => {
           }
           return q;
         },
+        select() {
+          return q;
+        },
         then(resolve, reject) {
           return Promise.resolve(wrapped).then(resolve, reject);
         },
@@ -381,6 +400,7 @@ const createInMemoryStore = () => {
         driveId: payload.driveId,
         status: payload.status || 'Registered',
         registeredAt: payload.registeredAt || new Date(),
+        resume: payload.resume || null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -621,16 +641,35 @@ describe('Placement Drive API End-to-End Integration', () => {
     assert.equal(listRes.body.data.drives.length, 1);
     assert.equal(listRes.body.data.drives[0].companyName, 'Microsoft');
 
+    const samplePdf = Buffer.from('%PDF-1.4\n% Sample Student Resume\n%%EOF\n');
+
     // Placement officer cannot register as student
     await request(app)
       .post(`/api/drives/${openDriveId}/register`)
       .set('Authorization', `Bearer ${officerToken}`)
+      .attach('resume', samplePdf, 'officer.pdf')
       .expect(403);
+
+    // Registration without PDF resume rejected
+    const missingResumeRes = await request(app)
+      .post(`/api/drives/${openDriveId}/register`)
+      .set('Authorization', `Bearer ${highCgpaStudentToken}`)
+      .expect(400);
+    assert.match(missingResumeRes.body.message, /upload your resume/i);
+
+    // Disguised non-PDF file rejected
+    const fakePdfRes = await request(app)
+      .post(`/api/drives/${openDriveId}/register`)
+      .set('Authorization', `Bearer ${highCgpaStudentToken}`)
+      .attach('resume', Buffer.from('not-a-pdf-content'), 'fake.pdf')
+      .expect(400);
+    assert.match(fakePdfRes.body.message, /Only valid PDF/i);
 
     // Low CGPA student rejected by backend
     const lowCgpaAttempt = await request(app)
       .post(`/api/drives/${openDriveId}/register`)
       .set('Authorization', `Bearer ${lowCgpaStudentToken}`)
+      .attach('resume', samplePdf, 'low_cgpa.pdf')
       .expect(400);
     assert.match(lowCgpaAttempt.body.message, /minimum required CGPA/i);
 
@@ -638,6 +677,7 @@ describe('Placement Drive API End-to-End Integration', () => {
     const closedAttempt = await request(app)
       .post(`/api/drives/${closedDriveId}/register`)
       .set('Authorization', `Bearer ${highCgpaStudentToken}`)
+      .attach('resume', samplePdf, 'aarav_resume.pdf')
       .expect(400);
     assert.match(closedAttempt.body.message, /closed/i);
 
@@ -658,6 +698,7 @@ describe('Placement Drive API End-to-End Integration', () => {
     const manualClosedAttempt = await request(app)
       .post(`/api/drives/${openDriveId}/register`)
       .set('Authorization', `Bearer ${highCgpaStudentToken}`)
+      .attach('resume', samplePdf, 'aarav_resume.pdf')
       .expect(400);
     assert.match(manualClosedAttempt.body.message, /closed/i);
 
@@ -676,17 +717,39 @@ describe('Placement Drive API End-to-End Integration', () => {
     assert.equal(reopenRes.body.data.drive.status, 'open');
     assert.equal(reopenRes.body.data.drive.isOpen, true);
 
-    // Eligible student succeeds
+    // Eligible student succeeds with PDF upload
     const regSuccess = await request(app)
       .post(`/api/drives/${openDriveId}/register`)
       .set('Authorization', `Bearer ${highCgpaStudentToken}`)
+      .attach('resume', samplePdf, 'aarav_resume.pdf')
       .expect(201);
     const registrationId = regSuccess.body.data.registration._id;
+    assert.equal(regSuccess.body.data.registration.resume.fileName, 'aarav_resume.pdf');
+    assert.equal(regSuccess.body.data.registration.resume.data, undefined);
+
+    // Resume download authorized for owner & officer, blocked for another student
+    const ownerResumeRes = await request(app)
+      .get(`/api/registrations/${registrationId}/resume`)
+      .set('Authorization', `Bearer ${highCgpaStudentToken}`)
+      .expect(200);
+    assert.match(ownerResumeRes.headers['content-type'], /application\/pdf/);
+
+    await request(app)
+      .get(`/api/registrations/${registrationId}/resume`)
+      .set('Authorization', `Bearer ${lowCgpaStudentToken}`)
+      .expect(403);
+
+    const officerResumeRes = await request(app)
+      .get(`/api/registrations/${registrationId}/resume?download=1`)
+      .set('Authorization', `Bearer ${officerToken}`)
+      .expect(200);
+    assert.match(officerResumeRes.headers['content-disposition'], /attachment; filename="aarav_resume\.pdf"/);
 
     // Duplicate registration rejected with 409
     await request(app)
       .post(`/api/drives/${openDriveId}/register`)
       .set('Authorization', `Bearer ${highCgpaStudentToken}`)
+      .attach('resume', samplePdf, 'aarav_resume.pdf')
       .expect(409);
 
     // Student views own applications
@@ -730,7 +793,7 @@ describe('Placement Drive API End-to-End Integration', () => {
       .set('Authorization', `Bearer ${officerToken}`)
       .expect(200);
     assert.match(csvExport.headers['content-type'], /text\/csv/);
-    assert.match(csvExport.text, /High Achiever,high@student\.edu,8\.90,Shortlisted/);
+    assert.match(csvExport.text, /High Achiever,high@student\.edu,8\.90,Shortlisted,aarav_resume\.pdf/);
 
     // Officer analytics & SQLite audit logs
     const analytics = await request(app)

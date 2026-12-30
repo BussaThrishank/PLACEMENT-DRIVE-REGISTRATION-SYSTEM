@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Briefcase, Filter, RotateCcw, Search } from 'lucide-react';
 import DriveCard from '../../components/drives/DriveCard';
 import DriveDetailsModal from '../../components/drives/DriveDetailsModal';
+import ResumeApplyModal from '../../components/drives/ResumeApplyModal';
 import { DriveCardSkeleton } from '../../components/common/Skeleton';
 import EmptyState from '../../components/common/EmptyState';
 import ErrorState from '../../components/common/ErrorState';
@@ -34,6 +35,7 @@ export default function StudentDrivesPage() {
   });
 
   const [selectedDrive, setSelectedDrive] = useState(null);
+  const [applyDrive, setApplyDrive] = useState(null);
   const [registeringId, setRegisteringId] = useState(null);
 
   const fetchDrives = useCallback(async () => {
@@ -74,24 +76,18 @@ export default function StudentDrivesPage() {
     });
   };
 
-  const handleRegister = async (drive) => {
+  const handleRegister = (drive) => {
+    setSelectedDrive(null);
+    setApplyDrive(drive);
+  };
+
+  const handleSubmitApplication = async (drive, resumeFile) => {
     setRegisteringId(drive._id);
     try {
-      const res = await registerForDriveApi(drive._id);
+      const res = await registerForDriveApi(drive._id, resumeFile);
       toast.success(res.message || `Registered for ${drive.companyName}!`);
+      setApplyDrive(null);
       await fetchDrives();
-      if (selectedDrive?._id === drive._id) {
-        setSelectedDrive((prev) =>
-          prev
-            ? {
-                ...prev,
-                hasRegistered: true,
-                registrationStatus: 'Registered',
-                registrationCount: (prev.registrationCount || 0) + 1,
-              }
-            : null
-        );
-      }
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Registration rejected by server.'));
     } finally {
@@ -270,6 +266,15 @@ export default function StudentDrivesPage() {
         registering={Boolean(selectedDrive && registeringId === selectedDrive._id)}
         onClose={() => setSelectedDrive(null)}
         onRegister={handleRegister}
+      />
+
+      <ResumeApplyModal
+        drive={applyDrive}
+        open={Boolean(applyDrive)}
+        studentCgpa={user?.cgpa}
+        submitting={Boolean(applyDrive && registeringId === applyDrive._id)}
+        onClose={() => setApplyDrive(null)}
+        onSubmit={handleSubmitApplication}
       />
     </div>
   );

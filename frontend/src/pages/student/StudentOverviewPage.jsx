@@ -19,6 +19,7 @@ import { formatCgpa, formatDate } from '../../utils/formatters';
 import { StatCardSkeleton } from '../../components/common/Skeleton';
 import ErrorState from '../../components/common/ErrorState';
 import EmptyState from '../../components/common/EmptyState';
+import ResumeApplyModal from '../../components/drives/ResumeApplyModal';
 import {
   ApplicationStatusBadge,
   DriveStatusBadge,
@@ -32,6 +33,7 @@ export default function StudentOverviewPage() {
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [applyDrive, setApplyDrive] = useState(null);
   const [registeringId, setRegisteringId] = useState(null);
 
   const loadOverview = useCallback(async () => {
@@ -51,11 +53,16 @@ export default function StudentOverviewPage() {
     loadOverview();
   }, [loadOverview]);
 
-  const handleRegister = async (drive) => {
+  const handleRegister = (drive) => {
+    setApplyDrive(drive);
+  };
+
+  const handleSubmitApplication = async (drive, resumeFile) => {
     setRegisteringId(drive._id);
     try {
-      const res = await registerForDriveApi(drive._id);
+      const res = await registerForDriveApi(drive._id, resumeFile);
       toast.success(res.message || `Registered for ${drive.companyName}!`);
+      setApplyDrive(null);
       await loadOverview();
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Could not complete drive registration.'));
@@ -264,6 +271,15 @@ export default function StudentOverviewPage() {
           )}
         </div>
       </section>
+
+      <ResumeApplyModal
+        drive={applyDrive}
+        open={Boolean(applyDrive)}
+        studentCgpa={user?.cgpa}
+        submitting={Boolean(applyDrive && registeringId === applyDrive._id)}
+        onClose={() => setApplyDrive(null)}
+        onSubmit={handleSubmitApplication}
+      />
     </div>
   );
 }

@@ -145,10 +145,21 @@ const seedDatabase = async () => {
       driveId: pair.drive._id,
     });
     if (!exists) {
+      const sampleResumeBuffer = Buffer.from(
+        `%PDF-1.4\n% Sample CampusBridge Resume for ${pair.student.name}\n%%EOF\n`,
+        'utf8'
+      );
       const reg = await Registration.create({
         studentId: pair.student._id,
         driveId: pair.drive._id,
         status: pair.status,
+        resume: {
+          fileName: `${pair.student.name.toLowerCase().replace(/\s+/g, '_')}_resume.pdf`,
+          mimeType: 'application/pdf',
+          sizeBytes: sampleResumeBuffer.length,
+          data: sampleResumeBuffer,
+          uploadedAt: new Date(),
+        },
       });
       insertAuditEvent({
         actor: pair.student,

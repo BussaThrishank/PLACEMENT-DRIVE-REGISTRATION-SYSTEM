@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowUpDown, Download, Search, Users } from 'lucide-react';
+import { ArrowUpDown, Download, FileText, Search, Users } from 'lucide-react';
 import { listDrivesApi } from '../../api/driveApi';
 import {
   exportDriveRegistrationsCsvApi,
   getDriveRegistrationsApi,
+  openRegistrationResume,
   updateRegistrationStatusApi,
 } from '../../api/registrationApi';
 import { getApiErrorMessage } from '../../api/client';
@@ -387,6 +388,7 @@ export default function DriveRegistrationsPage() {
                         <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </th>
+                    <th scope="col" className="px-5 py-3.5">Resume</th>
                     <th scope="col" className="px-5 py-3.5">Status</th>
                   </tr>
                 </thead>
@@ -414,6 +416,54 @@ export default function DriveRegistrationsPage() {
                         className="px-5 py-4 text-slate-600 tabular-nums"
                       >
                         {formatDateTime(reg.registeredAt)}
+                      </td>
+                      <td data-label="Resume" className="px-5 py-4">
+                        {reg.hasResume || reg.resume?.fileName ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await openRegistrationResume(
+                                    reg._id,
+                                    reg.resume?.fileName || 'resume.pdf',
+                                    false
+                                  );
+                                } catch (err) {
+                                  toast.error(
+                                    getApiErrorMessage(err, 'Unable to open resume PDF.')
+                                  );
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100"
+                            >
+                              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                              View
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Download resume for ${reg.studentId?.name}`}
+                              onClick={async () => {
+                                try {
+                                  await openRegistrationResume(
+                                    reg._id,
+                                    reg.resume?.fileName || 'resume.pdf',
+                                    true
+                                  );
+                                } catch (err) {
+                                  toast.error(
+                                    getApiErrorMessage(err, 'Unable to download resume PDF.')
+                                  );
+                                }
+                              }}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                            >
+                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">No file</span>
+                        )}
                       </td>
                       <td data-label="Status" className="px-5 py-4">
                         <div className="flex items-center justify-end sm:justify-start gap-2">

@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ClipboardCheck, Search } from 'lucide-react';
-import { getMyRegistrationsApi } from '../../api/registrationApi';
+import { ClipboardCheck, FileText, Search } from 'lucide-react';
+import {
+  getMyRegistrationsApi,
+  openRegistrationResume,
+} from '../../api/registrationApi';
+import { useToast } from '../../context/ToastContext';
 import { getApiErrorMessage } from '../../api/client';
 import { formatDate, formatDateTime } from '../../utils/formatters';
 import { ApplicationStatusBadge } from '../../components/common/StatusBadge';
@@ -11,6 +15,7 @@ import ErrorState from '../../components/common/ErrorState';
 import Pagination from '../../components/common/Pagination';
 
 export default function StudentApplicationsPage() {
+  const { toast } = useToast();
   const [registrations, setRegistrations] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
@@ -149,6 +154,7 @@ export default function StudentApplicationsPage() {
                     <th scope="col" className="px-5 py-3.5">Location</th>
                     <th scope="col" className="px-5 py-3.5">Drive Date</th>
                     <th scope="col" className="px-5 py-3.5">Registered On</th>
+                    <th scope="col" className="px-5 py-3.5">Resume</th>
                     <th scope="col" className="px-5 py-3.5">Status</th>
                   </tr>
                 </thead>
@@ -176,6 +182,30 @@ export default function StudentApplicationsPage() {
                         className="px-5 py-4 text-slate-600 tabular-nums"
                       >
                         {formatDateTime(reg.registeredAt)}
+                      </td>
+                      <td data-label="Resume" className="px-5 py-4">
+                        {reg.hasResume || reg.resume?.fileName ? (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await openRegistrationResume(
+                                  reg._id,
+                                  reg.resume?.fileName || 'resume.pdf',
+                                  false
+                                );
+                              } catch (err) {
+                                toast.error(getApiErrorMessage(err, 'Unable to open resume PDF.'));
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100"
+                          >
+                            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                            View PDF
+                          </button>
+                        ) : (
+                          <span className="text-xs text-slate-400">No file</span>
+                        )}
                       </td>
                       <td data-label="Status" className="px-5 py-4">
                         <ApplicationStatusBadge status={reg.status} />

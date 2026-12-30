@@ -143,8 +143,9 @@ Base URL: `/api`
 | `PUT` | `/drives/:id` | Placement Officer | Update placement drive |
 | `PATCH` | `/drives/:id/status` | Placement Officer | Toggle drive Open / Closed status |
 | `DELETE` | `/drives/:id` | Placement Officer | Delete drive & cascade registrations |
-| `POST` | `/drives/:id/register` | Student | Register for drive (checks deadline, CGPA, duplicates) |
+| `POST` | `/drives/:id/register` | Student | Register for drive with PDF resume upload (`multipart/form-data`, max 2 MB) |
 | `GET` | `/registrations/my` | Student | Get logged-in student's applications |
+| `GET` | `/registrations/:id/resume` | Owner Student / Officer | Stream attached PDF resume |
 | `GET` | `/drives/:id/registrations` | Placement Officer | View drive applicants (`search`, `minCgpa`, `status`, `sortBy`, `sortOrder`, `page`, `limit`) |
 | `PATCH` | `/registrations/:id/status` | Placement Officer | Update application status (`Registered`/`Shortlisted`/`Selected`/`Rejected`) |
 | `GET` | `/drives/:id/registrations/export` | Placement Officer | Stream drive applicants as CSV |

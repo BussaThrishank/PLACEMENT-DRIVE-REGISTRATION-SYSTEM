@@ -13,6 +13,7 @@ import {
 import PublicNavbar from '../../components/layout/PublicNavbar';
 import PublicFooter from '../../components/layout/PublicFooter';
 import ErrorState from '../../components/common/ErrorState';
+import ResumeApplyModal from '../../components/drives/ResumeApplyModal';
 import {
   ApplicationStatusBadge,
   DriveStatusBadge,
@@ -34,6 +35,7 @@ export default function DriveDetailPage() {
   const [drive, setDrive] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [registering, setRegistering] = useState(false);
 
   const loadDrive = useCallback(async () => {
@@ -53,17 +55,21 @@ export default function DriveDetailPage() {
     loadDrive();
   }, [loadDrive]);
 
-  const handleRegister = async () => {
+  const handleRegister = () => {
     if (!isAuthenticated) {
       toast.info('Please log in as a student to register for this drive.');
       navigate('/login', { state: { from: `/drives/${id}` } });
       return;
     }
+    setApplyModalOpen(true);
+  };
 
+  const handleSubmitApplication = async (targetDrive, resumeFile) => {
     setRegistering(true);
     try {
-      const res = await registerForDriveApi(drive._id);
+      const res = await registerForDriveApi(targetDrive._id, resumeFile);
       toast.success(res.message || 'Successfully registered for this drive!');
+      setApplyModalOpen(false);
       await loadDrive();
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Registration failed.'));
@@ -205,6 +211,15 @@ export default function DriveDetailPage() {
           ) : null}
         </div>
       </main>
+
+      <ResumeApplyModal
+        drive={drive}
+        open={applyModalOpen}
+        studentCgpa={isStudent ? user?.cgpa : null}
+        submitting={registering}
+        onClose={() => setApplyModalOpen(false)}
+        onSubmit={handleSubmitApplication}
+      />
 
       <PublicFooter />
     </div>

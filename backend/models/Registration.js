@@ -26,12 +26,42 @@ const registrationSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
     },
+    resume: {
+      fileName: {
+        type: String,
+        trim: true,
+        default: null,
+      },
+      mimeType: {
+        type: String,
+        default: null,
+      },
+      sizeBytes: {
+        type: Number,
+        default: 0,
+      },
+      storagePath: {
+        type: String,
+        default: null,
+      },
+      data: {
+        type: Buffer,
+        select: false,
+      },
+      uploadedAt: {
+        type: Date,
+        default: null,
+      },
+    },
   },
   {
     timestamps: true,
     toJSON: {
       virtuals: true,
       transform: (_doc, ret) => {
+        if (ret.resume && ret.resume.data !== undefined) {
+          delete ret.resume.data;
+        }
         delete ret.__v;
         return ret;
       },
@@ -39,12 +69,19 @@ const registrationSchema = new mongoose.Schema(
     toObject: {
       virtuals: true,
       transform: (_doc, ret) => {
+        if (ret.resume && ret.resume.data !== undefined) {
+          delete ret.resume.data;
+        }
         delete ret.__v;
         return ret;
       },
     },
   }
 );
+
+registrationSchema.virtual('hasResume').get(function getHasResume() {
+  return Boolean(this.resume && this.resume.fileName);
+});
 
 // Guarantee a student cannot register twice for the same drive
 registrationSchema.index({ studentId: 1, driveId: 1 }, { unique: true });
